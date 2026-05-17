@@ -104,6 +104,21 @@ async def list_preset_voices(engine: str):
                 for speaker_id, display_name, gender, lang, _desc in QWEN_CUSTOM_VOICES
             ],
         }
+    if engine == "sber_salute":
+        from ..backends.sber_salute_backend import SBER_SALUTE_VOICES
+
+        return {
+            "engine": engine,
+            "voices": [
+                {
+                    "voice_id": voice_id,
+                    "name": display_name,
+                    "gender": gender,
+                    "language": lang,
+                }
+                for voice_id, display_name, gender, lang in SBER_SALUTE_VOICES
+            ],
+        }
     return {"engine": engine, "voices": []}
 
 @router.get("/profiles/{profile_id}", response_model=models.VoiceProfileResponse)

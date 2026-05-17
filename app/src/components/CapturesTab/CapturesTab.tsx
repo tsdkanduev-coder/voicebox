@@ -270,6 +270,7 @@ export function CapturesTab() {
       const engine = voice.default_engine as
         | 'qwen' | 'qwen_custom_voice' | 'luxtts' | 'chatterbox'
         | 'chatterbox_turbo' | 'tada' | 'kokoro'
+        | 'sber_salute'
         | undefined;
       return apiClient.generateSpeech({
         profile_id: voice.id,

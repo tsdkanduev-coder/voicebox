@@ -31,7 +31,7 @@ import { usePlatform } from '@/platform/PlatformContext';
 import { useServerStore } from '@/stores/serverStore';
 import { cn } from '@/lib/utils/cn';
 import { defaultChordKeys, displayLabelForKey, modifierSideHint } from '@/lib/utils/keyCodes';
-import type { Qwen3ModelSize, VoiceProfileResponse, WhisperModelSize } from '@/lib/api/types';
+import type { Qwen3ModelSize, VoiceProfileResponse, STTModel } from '@/lib/api/types';
 import { SettingRow, SettingSection } from './SettingRow';
 
 function ChordPreview({ keys }: { keys: string[] }) {
@@ -318,7 +318,7 @@ export function CapturesPage() {
           action={
             <Select
               value={sttModel}
-              onValueChange={(v) => update({ stt_model: v as WhisperModelSize })}
+              onValueChange={(v) => update({ stt_model: v as STTModel })}
             >
               <SelectTrigger className="w-[300px]">
                 <SelectValue />
@@ -339,6 +339,7 @@ export function CapturesPage() {
                 <SelectItem value="turbo">
                   {t('settings.captures.transcription.model.turbo', { tail: t('settings.captures.transcription.model.tail.nearBest') })}
                 </SelectItem>
+                <SelectItem value="sber_salute">Sber SaluteSpeech Cloud</SelectItem>
               </SelectContent>
             </Select>
           }
@@ -358,6 +359,7 @@ export function CapturesPage() {
                 <SelectItem value="es">{t('settings.captures.transcription.language.es')}</SelectItem>
                 <SelectItem value="fr">{t('settings.captures.transcription.language.fr')}</SelectItem>
                 <SelectItem value="de">{t('settings.captures.transcription.language.de')}</SelectItem>
+                <SelectItem value="ru">Russian</SelectItem>
                 <SelectItem value="ja">{t('settings.captures.transcription.language.ja')}</SelectItem>
                 <SelectItem value="zh">{t('settings.captures.transcription.language.zh')}</SelectItem>
                 <SelectItem value="hi">{t('settings.captures.transcription.language.hi')}</SelectItem>

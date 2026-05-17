@@ -218,7 +218,11 @@ export function DictationReadinessChecklist({
                 : t('captures.readiness.stt.missing')
           }
           ready={readiness.stt.ready}
-          action={modelDownloadButton('stt', readiness.stt.model_name, readiness.stt.ready)}
+          action={
+            readiness.stt.model_name === 'sber_salute'
+              ? null
+              : modelDownloadButton('stt', readiness.stt.model_name, readiness.stt.ready)
+          }
         />
       )}
 

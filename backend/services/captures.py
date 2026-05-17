@@ -22,7 +22,7 @@ from ..database import Capture as DBCapture
 from ..models import CaptureResponse, RefinementFlagsModel
 from ..utils.audio import load_audio
 from .refinement import RefinementFlags, refine_transcript
-from .transcribe import get_whisper_model
+from .transcribe import get_whisper_model, transcribe_audio_file
 
 logger = logging.getLogger(__name__)
 
@@ -118,8 +118,10 @@ async def create_capture(
                 written_files.remove(raw_path)
 
         whisper = get_whisper_model()
-        resolved_stt = stt_model or whisper.model_size
-        transcript = await whisper.transcribe(str(audio_path), language, resolved_stt)
+        requested_stt = stt_model or whisper.model_size
+        transcript, resolved_stt = await transcribe_audio_file(
+            str(audio_path), language, requested_stt
+        )
 
         row = DBCapture(
             id=capture_id,
@@ -220,8 +222,10 @@ async def retranscribe_capture(
         raise FileNotFoundError(f"Audio for capture {capture_id} is missing")
 
     whisper = get_whisper_model()
-    resolved_stt = stt_model or whisper.model_size
-    transcript = await whisper.transcribe(str(resolved), language, resolved_stt)
+    requested_stt = stt_model or whisper.model_size
+    transcript, resolved_stt = await transcribe_audio_file(
+        str(resolved), language, requested_stt
+    )
 
     row.transcript_raw = transcript
     row.stt_model = resolved_stt

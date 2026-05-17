@@ -52,9 +52,13 @@ export function formatAbsoluteDate(date: string | Date): string {
 
 const ENGINE_DISPLAY_NAMES: Record<string, string> = {
   qwen: 'Qwen',
+  qwen_custom_voice: 'Qwen CustomVoice',
   luxtts: 'LuxTTS',
   chatterbox: 'Chatterbox',
   chatterbox_turbo: 'Chatterbox Turbo',
+  tada: 'TADA',
+  kokoro: 'Kokoro',
+  sber_salute: 'Sber SaluteSpeech',
 };
 
 export function formatEngineName(engine?: string, modelSize?: string): string {

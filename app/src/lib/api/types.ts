@@ -78,7 +78,8 @@ export interface GenerationRequest {
     | 'chatterbox'
     | 'chatterbox_turbo'
     | 'tada'
-    | 'kokoro';
+    | 'kokoro'
+    | 'sber_salute';
   instruct?: string;
   /** When true and the profile has a personality prompt, input text is rewritten in-character before TTS. */
   personality?: boolean;
@@ -137,6 +138,7 @@ export interface HistoryListResponse {
 }
 
 export type WhisperModelSize = 'base' | 'small' | 'medium' | 'large' | 'turbo';
+export type STTModel = WhisperModelSize | 'sber_salute';
 
 export type Qwen3ModelSize = '0.6B' | '1.7B' | '4B';
 
@@ -196,12 +198,12 @@ export interface CaptureRefineRequest {
 }
 
 export interface CaptureRetranscribeRequest {
-  model?: WhisperModelSize;
+  model?: STTModel;
   language?: LanguageCode;
 }
 
 export interface CaptureSettings {
-  stt_model: WhisperModelSize;
+  stt_model: STTModel;
   language: string;
   auto_refine: boolean;
   llm_model: Qwen3ModelSize;
@@ -252,7 +254,7 @@ export type GenerationSettingsUpdate = Partial<GenerationSettings>;
 
 export interface TranscriptionRequest {
   language?: LanguageCode;
-  model?: WhisperModelSize;
+  model?: STTModel;
 }
 
 export interface TranscriptionResponse {

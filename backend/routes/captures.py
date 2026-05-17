@@ -1,6 +1,7 @@
 """Capture (voice input) endpoints."""
 
 import logging
+import os
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -174,7 +175,26 @@ async def capture_readiness_endpoint(db: Session = Depends(get_db)):
         None,
     )
 
-    if stt_cfg is None or llm_cfg is None:
+    if saved.stt_model == "sber_salute":
+        stt_ready = models.ModelReadiness(
+            ready=bool(os.getenv("SBER_SALUTE_AUTH_KEY", "").strip()),
+            model_name="sber_salute",
+            display_name="Sber SaluteSpeech",
+            size="cloud",
+            size_mb=None,
+        )
+    elif stt_cfg is not None:
+        stt_ready = models.ModelReadiness(
+            ready=is_model_cached(stt_cfg.hf_repo_id),
+            model_name=stt_cfg.model_name,
+            display_name=stt_cfg.display_name,
+            size=stt_cfg.model_size,
+            size_mb=stt_cfg.size_mb or None,
+        )
+    else:
+        stt_ready = None
+
+    if stt_ready is None or llm_cfg is None:
         # Should be impossible — both fields are pattern-validated against
         # known sizes — but bail loudly rather than return half a response.
         raise HTTPException(
@@ -183,13 +203,7 @@ async def capture_readiness_endpoint(db: Session = Depends(get_db)):
         )
 
     return models.CaptureReadinessResponse(
-        stt=models.ModelReadiness(
-            ready=is_model_cached(stt_cfg.hf_repo_id),
-            model_name=stt_cfg.model_name,
-            display_name=stt_cfg.display_name,
-            size=stt_cfg.model_size,
-            size_mb=stt_cfg.size_mb or None,
-        ),
+        stt=stt_ready,
         llm=models.ModelReadiness(
             ready=is_model_cached(llm_cfg.hf_repo_id),
             model_name=llm_cfg.model_name,

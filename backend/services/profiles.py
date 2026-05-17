@@ -73,6 +73,11 @@ def _get_preset_voice_ids(engine: str) -> set[str]:
 
         return {voice_id for voice_id, _name, _gender, _lang, _desc in QWEN_CUSTOM_VOICES}
 
+    if engine == "sber_salute":
+        from ..backends.sber_salute_backend import SBER_SALUTE_VOICES
+
+        return {voice_id for voice_id, _name, _gender, _lang in SBER_SALUTE_VOICES}
+
     return set()
 
 

@@ -107,7 +107,8 @@ def register_tools(mcp: FastMCP) -> None:
     @mcp.tool(
         name="voicebox.transcribe",
         description=(
-            "Transcribe an audio clip to text using Voicebox's local Whisper. "
+            "Transcribe an audio clip to text using Voicebox's local Whisper "
+            "or Sber SaluteSpeech when `model='sber_salute'`. "
             "Pass exactly one of `audio_base64` (bytes as base64) or "
             "`audio_path` (absolute local file path — loopback callers only)."
         ),
@@ -288,6 +289,19 @@ async def _transcribe_file(
     from ..services import transcribe as transcribe_service
     from ..utils.audio import load_audio
 
+    if transcribe_service.is_sber_salute_model(model):
+        audio, sr = await asyncio.to_thread(load_audio, str(path))
+        duration = len(audio) / sr
+        text, resolved_model = await transcribe_service.transcribe_audio_file(
+            str(path), language, "sber_salute"
+        )
+        return {
+            "text": text,
+            "duration": duration,
+            "language": language,
+            "model": resolved_model,
+        }
+
     whisper = transcribe_service.get_whisper_model()
     model_size = model or whisper.model_size
     valid = list(WHISPER_HF_REPOS.keys())
@@ -308,10 +322,12 @@ async def _transcribe_file(
             "Voicebox → Settings → Models to download it first."
         )
 
-    text = await whisper.transcribe(str(path), language, model_size)
+    text, resolved_model = await transcribe_service.transcribe_audio_file(
+        str(path), language, model_size
+    )
     return {
         "text": text,
         "duration": duration,
         "language": language,
-        "model": model_size,
+        "model": resolved_model,
     }
