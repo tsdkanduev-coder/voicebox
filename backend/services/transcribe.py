@@ -46,7 +46,7 @@ async def transcribe_audio_file(
     """
     if is_sber_salute_model(model):
         backend = get_sber_salute_model()
-        transcript = await backend.transcribe(audio_path, language, "sber_salute")
+        transcript = await backend.transcribe(audio_path, language, None)
         return transcript, "sber_salute"
 
     whisper = get_whisper_model()

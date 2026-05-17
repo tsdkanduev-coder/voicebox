@@ -22,7 +22,7 @@ from ..database import Capture as DBCapture
 from ..models import CaptureResponse, RefinementFlagsModel
 from ..utils.audio import load_audio
 from .refinement import RefinementFlags, refine_transcript
-from .transcribe import get_whisper_model, transcribe_audio_file
+from .transcribe import get_whisper_model, is_sber_salute_model, transcribe_audio_file
 
 logger = logging.getLogger(__name__)
 
@@ -117,8 +117,11 @@ async def create_capture(
                 raw_path.unlink()
                 written_files.remove(raw_path)
 
-        whisper = get_whisper_model()
-        requested_stt = stt_model or whisper.model_size
+        if is_sber_salute_model(stt_model):
+            requested_stt = "sber_salute"
+        else:
+            whisper = get_whisper_model()
+            requested_stt = stt_model or whisper.model_size
         transcript, resolved_stt = await transcribe_audio_file(
             str(audio_path), language, requested_stt
         )

@@ -42,13 +42,15 @@ if not os.environ.get("HSA_OVERRIDE_GFX_VERSION"):
 if not os.environ.get("MIOPEN_LOG_LEVEL"):
     os.environ["MIOPEN_LOG_LEVEL"] = "4"
 
-import torch
+try:
+    import torch
+except ImportError:  # Cloud-only providers can run without the local ML stack.
+    torch = None
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from urllib.parse import quote
 
 from . import __version__, config, database
-from .services import tts, transcribe, llm
 from .database import get_db
 from .utils.platform_detect import get_backend_type
 from .utils.progress import get_progress_manager
@@ -177,6 +179,9 @@ def _mount_frontend(application: FastAPI) -> None:
 def _get_gpu_status() -> str:
     """Return a human-readable string describing GPU availability."""
     backend_type = get_backend_type()
+    if torch is None:
+        return "None (torch not installed)"
+
     if torch.cuda.is_available():
         from .backends.base import check_cuda_compatibility
 
@@ -266,9 +271,12 @@ async def _run_startup(application: FastAPI) -> None:
     logger.info("Backend: %s", backend_type.upper())
     logger.info("GPU: %s", _get_gpu_status())
 
-    from .backends.base import check_cuda_compatibility
+    try:
+        from .backends.base import check_cuda_compatibility
 
-    _compatible, _cuda_warning = check_cuda_compatibility()
+        _compatible, _cuda_warning = check_cuda_compatibility()
+    except ImportError:
+        _compatible, _cuda_warning = True, None
     if not _compatible:
         logger.warning("GPU COMPATIBILITY: %s", _cuda_warning)
 
@@ -298,17 +306,11 @@ async def _run_shutdown() -> None:
     """Unload models on lifespan exit."""
     logger.info("Voicebox server shutting down...")
     try:
-        tts.unload_tts_model()
+        from .backends import unload_created_backends
+
+        unload_created_backends()
     except Exception:
-        logger.exception("Failed to unload TTS model")
-    try:
-        transcribe.unload_whisper_model()
-    except Exception:
-        logger.exception("Failed to unload Whisper model")
-    try:
-        llm.unload_llm_model()
-    except Exception:
-        logger.exception("Failed to unload LLM model")
+        logger.exception("Failed to unload backend instances")
 
 
 app = create_app()

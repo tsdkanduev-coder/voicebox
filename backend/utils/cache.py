@@ -4,13 +4,20 @@ Voice prompt caching utilities.
 
 import hashlib
 import logging
-import torch
 from pathlib import Path
-from typing import Optional, Union, Dict, Any
+from typing import TYPE_CHECKING, Optional, Union, Dict, Any
+
+if TYPE_CHECKING:
+    import torch
 
 from .. import config
 
 logger = logging.getLogger(__name__)
+
+try:
+    import torch
+except ImportError:  # Cloud-only/preset engines do not need torch prompt caches.
+    torch = None  # type: ignore[assignment]
 
 
 def _get_cache_dir() -> Path:
@@ -19,7 +26,7 @@ def _get_cache_dir() -> Path:
 
 
 # In-memory cache - can store dict (voice prompt) or tensor (legacy)
-_memory_cache: dict[str, Union[torch.Tensor, Dict[str, Any]]] = {}
+_memory_cache: dict[str, Union["torch.Tensor", Dict[str, Any]]] = {}
 
 
 def get_cache_key(audio_path: str, reference_text: str) -> str:
@@ -46,7 +53,7 @@ def get_cache_key(audio_path: str, reference_text: str) -> str:
 
 def get_cached_voice_prompt(
     cache_key: str,
-) -> Optional[Union[torch.Tensor, Dict[str, Any]]]:
+) -> Optional[Union["torch.Tensor", Dict[str, Any]]]:
     """
     Get cached voice prompt if available.
 
@@ -61,6 +68,9 @@ def get_cached_voice_prompt(
         return _memory_cache[cache_key]
 
     # Check disk cache
+    if torch is None:
+        return None
+
     cache_file = _get_cache_dir() / f"{cache_key}.prompt"
     if cache_file.exists():
         try:
@@ -76,7 +86,7 @@ def get_cached_voice_prompt(
 
 def cache_voice_prompt(
     cache_key: str,
-    voice_prompt: Union[torch.Tensor, Dict[str, Any]],
+    voice_prompt: Union["torch.Tensor", Dict[str, Any]],
 ) -> None:
     """
     Cache voice prompt to memory and disk.
@@ -87,6 +97,10 @@ def cache_voice_prompt(
     """
     # Store in memory
     _memory_cache[cache_key] = voice_prompt
+
+    if torch is None:
+        logger.debug("Skipping disk voice-prompt cache because torch is not installed")
+        return
 
     # Store on disk (torch.save can handle both dicts and tensors)
     cache_file = _get_cache_dir() / f"{cache_key}.prompt"

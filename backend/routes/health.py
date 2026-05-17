@@ -5,7 +5,10 @@ import os
 import signal
 from pathlib import Path
 
-import torch
+try:
+    import torch
+except ImportError:  # Allow cloud-only deployments without the local ML stack.
+    torch = None
 from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -59,18 +62,23 @@ async def health():
     from huggingface_hub import constants as hf_constants
     from pathlib import Path
 
-    tts_model = tts.get_tts_model()
     backend_type = get_backend_type()
 
-    has_cuda = torch.cuda.is_available()
-    has_mps = hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+    tts_model = None
+    try:
+        tts_model = tts.get_tts_model()
+    except Exception:
+        tts_model = None
+
+    has_cuda = bool(torch and torch.cuda.is_available())
+    has_mps = bool(torch and hasattr(torch.backends, "mps") and torch.backends.mps.is_available())
 
     has_xpu = False
     xpu_name = None
     try:
         import intel_extension_for_pytorch as ipex  # noqa: F401 -- side-effect import enables XPU
 
-        if hasattr(torch, "xpu") and torch.xpu.is_available():
+        if torch and hasattr(torch, "xpu") and torch.xpu.is_available():
             has_xpu = True
             try:
                 xpu_name = torch.xpu.get_device_name(0)
@@ -102,7 +110,7 @@ async def health():
     gpu_available = has_cuda or has_mps or has_xpu or has_directml or backend_type == "mlx"
 
     gpu_type = None
-    if has_cuda:
+    if has_cuda and torch:
         gpu_type = f"CUDA ({torch.cuda.get_device_name(0)})"
     elif has_mps:
         gpu_type = "MPS (Apple Silicon)"
@@ -114,7 +122,7 @@ async def health():
         gpu_type = f"DirectML ({directml_name})"
 
     vram_used = None
-    if has_cuda:
+    if has_cuda and torch:
         vram_used = torch.cuda.memory_allocated() / 1024 / 1024
     elif has_xpu:
         try:
@@ -125,7 +133,7 @@ async def health():
     model_loaded = False
     model_size = None
     try:
-        if tts_model.is_loaded():
+        if tts_model and tts_model.is_loaded():
             model_loaded = True
             model_size = getattr(tts_model, "_current_model_size", None)
             if not model_size:
@@ -175,7 +183,7 @@ async def health():
         backend_type=backend_type,
         backend_variant=os.environ.get(
             "VOICEBOX_BACKEND_VARIANT",
-            "cuda" if torch.cuda.is_available() else ("xpu" if has_xpu else "cpu"),
+            "cuda" if has_cuda else ("xpu" if has_xpu else "cpu"),
         ),
         gpu_compatibility_warning=gpu_compat_warning,
     )

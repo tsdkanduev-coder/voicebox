@@ -12,11 +12,14 @@ and a model config registry that eliminates per-engine dispatch maps.
 # HF_HUB_OFFLINE=1 and on network failures.
 from ..utils import hf_offline_patch  # noqa: F401
 
+import logging
 import threading
 from dataclasses import dataclass, field
 from typing import Protocol, Optional, Tuple, List
 from typing_extensions import runtime_checkable
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_LLM_MAX_TOKENS = 512
 DEFAULT_LLM_TEMPERATURE = 0.7
@@ -784,3 +787,32 @@ def reset_backends():
     _tts_backends.clear()
     _stt_backend = None
     _llm_backends.clear()
+
+
+def unload_created_backends() -> None:
+    """Unload only backend instances that were actually created in this process."""
+    global _stt_backend
+
+    for backend in list(_tts_backends.values()):
+        try:
+            backend.unload_model()
+        except Exception:
+            logger.exception("Failed to unload TTS backend %s", type(backend).__name__)
+
+    if _tts_backend is not None:
+        try:
+            _tts_backend.unload_model()
+        except Exception:
+            logger.exception("Failed to unload default TTS backend %s", type(_tts_backend).__name__)
+
+    if _stt_backend is not None:
+        try:
+            _stt_backend.unload_model()
+        except Exception:
+            logger.exception("Failed to unload STT backend %s", type(_stt_backend).__name__)
+
+    for backend in list(_llm_backends.values()):
+        try:
+            backend.unload_model()
+        except Exception:
+            logger.exception("Failed to unload LLM backend %s", type(backend).__name__)

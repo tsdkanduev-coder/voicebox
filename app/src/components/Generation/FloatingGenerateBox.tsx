@@ -40,8 +40,10 @@ export function FloatingGenerateBox({
   const selectedProfileId = useUIStore((state) => state.selectedProfileId);
   const setSelectedProfileId = useUIStore((state) => state.setSelectedProfileId);
   const setSelectedEngine = useUIStore((state) => state.setSelectedEngine);
-  const { data: selectedProfile } = useProfile(selectedProfileId || '');
+  const { data: fetchedSelectedProfile } = useProfile(selectedProfileId || '');
   const { data: profiles } = useProfiles();
+  const selectedProfileFromList = profiles?.find((profile) => profile.id === selectedProfileId);
+  const selectedProfile = fetchedSelectedProfile ?? selectedProfileFromList;
   const [isExpanded, setIsExpanded] = useState(false);
   const [isInstructExpanded, setIsInstructExpanded] = useState(false);
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
