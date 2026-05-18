@@ -224,8 +224,11 @@ async def retranscribe_capture(
     if not resolved or not resolved.exists():
         raise FileNotFoundError(f"Audio for capture {capture_id} is missing")
 
-    whisper = get_whisper_model()
-    requested_stt = stt_model or whisper.model_size
+    if is_sber_salute_model(stt_model):
+        requested_stt = "sber_salute"
+    else:
+        whisper = get_whisper_model()
+        requested_stt = stt_model or whisper.model_size
     transcript, resolved_stt = await transcribe_audio_file(
         str(resolved), language, requested_stt
     )

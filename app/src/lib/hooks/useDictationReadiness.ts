@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAccessibilityPermission } from '@/components/AccessibilityGate/AccessibilityGate';
 import { useInputMonitoringPermission } from '@/components/InputMonitoringGate/InputMonitoringGate';
 import { apiClient } from '@/lib/api/client';
+import { useCaptureSettings } from '@/lib/hooks/useSettings';
 import type { ModelReadiness } from '@/lib/api/types';
 import { usePlatform } from '@/platform/PlatformContext';
 
@@ -34,7 +35,7 @@ export interface DictationReadiness {
  * synthetic paste — dictation still records and lands in Captures without it.
  *
  * Gates:
- *  - stt / llm: backend ``/capture/readiness`` (polled, since downloads
+ *  - stt / optional llm: backend ``/capture/readiness`` (polled, since downloads
  *    finish out-of-band — e.g. user kicks off a download in another tab and
  *    expects the toggle to auto-unlock when it lands)
  *  - input_monitoring / accessibility: macOS TCC checks via Tauri commands
@@ -46,6 +47,8 @@ export interface DictationReadiness {
 export function useDictationReadiness(): DictationReadiness {
   const platform = usePlatform();
   const isTauri = platform.metadata.isTauri;
+  const { settings } = useCaptureSettings();
+  const needsLlm = settings?.auto_refine ?? true;
 
   const {
     needsPermission: inputMonNeeds,
@@ -61,17 +64,17 @@ export function useDictationReadiness(): DictationReadiness {
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['capture-readiness'],
     queryFn: () => apiClient.getCaptureReadiness(),
-    // Poll only while a model is still missing/downloading. Once both are
+    // Poll only while a required model is still missing/downloading. Once both are
     // green the endpoint's answer can't change until the user swaps models
     // in settings, and that path invalidates the query explicitly from
     // useSettings. refetchOnWindowFocus stays gated to the same condition.
     refetchInterval: (query) => {
       const d = query.state.data;
-      return d && d.stt.ready && d.llm.ready ? false : READINESS_POLL_INTERVAL_MS;
+      return d && d.stt.ready && (!needsLlm || d.llm.ready) ? false : READINESS_POLL_INTERVAL_MS;
     },
     refetchOnWindowFocus: (query) => {
       const d = query.state.data;
-      return !(d && d.stt.ready && d.llm.ready);
+      return !(d && d.stt.ready && (!needsLlm || d.llm.ready));
     },
   });
 
@@ -80,11 +83,11 @@ export function useDictationReadiness(): DictationReadiness {
   const inputMonitoring = isTauri ? !inputMonNeeds : true;
   const accessibility = isTauri ? !a11yNeeds : true;
   const sttReady = data?.stt.ready ?? false;
-  const llmReady = data?.llm.ready ?? false;
+  const llmReady = !needsLlm || (data?.llm.ready ?? false);
 
   const missing: ReadinessGate[] = [];
   if (!sttReady) missing.push('stt');
-  if (!llmReady) missing.push('llm');
+  if (needsLlm && !llmReady) missing.push('llm');
   if (!inputMonitoring) missing.push('input_monitoring');
   if (!accessibility) missing.push('accessibility');
   const canRecord = sttReady && llmReady && inputMonitoring;
@@ -95,7 +98,7 @@ export function useDictationReadiness(): DictationReadiness {
     allReady: missing.length === 0,
     missing,
     stt: data?.stt,
-    llm: data?.llm,
+    llm: needsLlm ? data?.llm : undefined,
     inputMonitoring,
     accessibility,
     refetch: () => {
